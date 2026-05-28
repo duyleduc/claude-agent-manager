@@ -11,6 +11,8 @@
     "package:linux": "electron-builder --linux",
     "package:deb": "electron-builder --linux deb",
     "package:appimage": "electron-builder --linux AppImage",
+    "package:mac": "electron-builder --mac",
+    "package:win": "electron-builder --win",
     "reset-db": "rm -f claude-sessions.db && echo '✅ Database reset'"
   },
   "keywords": [
@@ -69,6 +71,32 @@
         "libnss3",
         "libsecret-1-0"
       ]
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["x64", "arm64"] },
+        { "target": "zip", "arch": ["x64", "arm64"] }
+      ],
+      "category": "public.app-category.developer-tools",
+      "darkModeSupport": true,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "identity": null
+    },
+    "dmg": {
+      "writeUpdateInfo": false
+    },
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
     }
   }
 }

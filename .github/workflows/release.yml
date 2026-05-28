@@ -1,0 +1,142 @@
+# Manual cross-platform release.
+#
+# Builds artifacts for Linux (.deb, AppImage — x64 + arm64), macOS (.dmg, .zip
+# — x64 + arm64), and Windows (NSIS installer + portable .exe — x64) on
+# native GitHub-hosted runners, then attaches them to a GitHub Release.
+#
+# Trigger: manual only (workflow_dispatch). The job-level guard refuses
+# any branch other than `main` — including manually-dispatched runs that
+# select a different ref from the GitHub UI.
+
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to publish (e.g. v0.1.0). Will be created on main if it does not exist.'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark the GitHub Release as pre-release'
+        required: false
+        type: boolean
+        default: false
+      draft:
+        description: 'Publish as a draft (not visible to users until you click Publish)'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  # Hard guard — workflow_dispatch lets the operator pick any branch from
+  # the UI, but we refuse to build anything except `main`.
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce main-only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::release workflow is restricted to the main branch (got ${{ github.ref }})"
+          exit 1
+
+  build:
+    needs: guard
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-latest
+            args: --linux deb AppImage --x64
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            args: --linux deb AppImage --arm64
+          - name: macos-x64
+            os: macos-13           # Intel-mac runner
+            args: --mac dmg zip --x64
+          - name: macos-arm64
+            os: macos-latest       # Apple Silicon runner
+            args: --mac dmg zip --arm64
+          - name: windows-x64
+            os: windows-latest
+            args: --win nsis portable --x64
+    name: build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    env:
+      # No Apple Developer cert in CI → tell electron-builder to skip
+      # signing instead of failing the macOS build.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Linux build prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential libsecret-1-dev
+
+      - name: Install Node deps
+        run: npm ci
+
+      - name: Build ${{ matrix.name }}
+        shell: bash
+        run: npx electron-builder ${{ matrix.args }} --publish never
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            release/*.deb
+            release/*.AppImage
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.msi
+            release/*.blockmap
+          if-no-files-found: error
+
+  publish:
+    name: publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List collected artifacts
+        run: ls -lah dist
+
+      # Creates the release if the tag doesn't exist; updates it if it does
+      # (so the release-please-managed release gets binaries attached).
+      - name: Publish or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: ${{ inputs.tag }}
+          target_commitish: main
+          draft: ${{ inputs.draft }}
+          prerelease: ${{ inputs.prerelease }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.deb
+            dist/*.AppImage
+            dist/*.dmg
+            dist/*.zip
+            dist/*.exe
+            dist/*.msi

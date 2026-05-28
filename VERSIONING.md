@@ -67,10 +67,19 @@ MSG
 
 ## Release flow
 
-1. Land commits on `main` using Conventional Commit format.
-2. The `release-please` workflow keeps an open PR titled something like `chore(main): release 3.1.0`. It updates as you commit.
-3. Merge the release PR → release-please bumps `package.json`, finalises `CHANGELOG.md`, and creates a `v*` tag.
-4. The `v*` tag triggers `release-linux.yml`, which builds `.deb` + AppImage on Ubuntu x64 + arm64 and attaches them to the GitHub Release.
+Two workflows, two purposes — and they are decoupled on purpose:
+
+1. **Versioning is automatic** via `.github/workflows/release-please.yml`:
+   - Land commits on `main` using Conventional Commit format.
+   - `release-please` keeps an open PR (e.g. `chore(main): release 0.2.0`) that updates as you commit.
+   - Merge the PR → release-please bumps `package.json`, finalises `CHANGELOG.md`, and creates the `v*` tag + an empty GitHub Release.
+
+2. **Publishing artifacts is manual** via `.github/workflows/release.yml`:
+   - Go to the Actions tab → "release" → "Run workflow".
+   - Workflow requires `main` (it refuses any other branch via a guard step).
+   - Provide the tag name (e.g. `v0.2.0`) and optionally toggle `prerelease` / `draft`.
+   - Five parallel jobs build `.deb` + AppImage (Linux x64 + arm64), `.dmg` + `.zip` (macOS x64 + arm64), and NSIS + portable `.exe` (Windows x64) on native runners.
+   - Artifacts are attached to the GitHub Release matching the tag (creating it if release-please hasn't already).
 
 You do **not** run `npm version` or push tags by hand. If you ever need to override the next version, see [release-please manifest releases](https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md).
 

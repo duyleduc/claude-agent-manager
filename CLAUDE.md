@@ -16,12 +16,16 @@ npm start                 # launch the desktop app (electron .)
 npm run start:web         # legacy: run as a localhost web server (no Electron)
 npm run electron:rebuild  # manually rebuild native modules for Electron's ABI
 npm run reset-db          # delete the dev DB (./claude-sessions.db, web mode only)
-npm run package:deb       # build Debian/Ubuntu .deb into release/ (Linux only)
-npm run package:appimage  # build AppImage into release/ (Linux only)
-npm run package:linux     # build both targets (Linux only)
+
+# Per-platform local packaging — only works for the host OS.
+npm run package:linux     # Linux: .deb + AppImage (run on Linux)
+npm run package:deb       # Linux: .deb only
+npm run package:appimage  # Linux: AppImage only
+npm run package:mac       # macOS: .dmg + .zip (run on macOS)
+npm run package:win       # Windows: NSIS installer + portable .exe (run on Windows)
 ```
 
-**Packaging is platform-coupled.** Native modules (`better-sqlite3`, `node-pty`) compile against the host OS's libc/headers. So `.deb` builds only work *on Linux* — trying to build them on macOS will produce binaries that won't run on the target. The reliable path is the GitHub Actions workflow at `.github/workflows/release-linux.yml`, which builds .deb + AppImage for both x64 and arm64 on real Ubuntu runners; pushing a `v*` tag also publishes a Release with the artifacts attached.
+**Packaging is platform-coupled.** Native modules (`better-sqlite3`, `node-pty`) compile against the host OS — you cannot build a working `.deb` on macOS, a `.dmg` on Linux, etc. The reliable path is **`.github/workflows/release.yml`**, which builds every artifact on its native runner. The workflow is **manual only** (`workflow_dispatch`) and **refuses any branch other than `main`**; trigger it from the Actions tab with a tag name and it produces a GitHub Release with .deb + AppImage (Linux x64+arm64), .dmg + .zip (macOS x64+arm64), and NSIS + portable .exe (Windows x64) attached.
 
 There are no tests, linter, or JS build step. Electron is the only "build" and it's just launching the binary.
 
@@ -83,8 +87,12 @@ Four files carry essentially the whole app:
 ## Packaging
 
 - Config lives in the `"build"` block of `package.json` (electron-builder, single source of truth).
-- `appId` is `io.github.ldduy1006.claude-agent-manager`. Change it if you fork; this is what Linux uses as the desktop entry identifier.
-- **Branding icon:** drop a 512x512 PNG at `build/icon.png` to brand the .deb / AppImage. Without one, electron-builder falls back to Electron's default icon and emits a warning.
+- `appId` is `io.github.ldduy1006.claude-agent-manager`. Change it if you fork; once shipped to users this id is sticky (used as the desktop entry on Linux, the bundle id on macOS, the GUID on Windows).
+- **Branding icon:** drop a 512x512 PNG at `build/icon.png` to brand every platform's artifact. Without one, electron-builder falls back to Electron's default icon and emits a warning per platform.
 - The `files` list in the build block is the allowlist — only `electron/`, `public/`, `scripts/`, `server.js`, and `package.json` ship to users (docs and dev tooling are excluded). When adding a new source dir, add it to that list or it will silently not ship.
-- `deb.depends` enumerates the system libraries the unpacked app needs at runtime. Electron itself drags in `libnotify4`, `libxtst6`, `libnss3`; `libsecret-1-0` is needed if we ever add keytar-style secret storage. Don't remove these without testing on a clean Ubuntu container.
-- Outputs go to `release/` (gitignored). Release tags `v*` trigger the CI workflow to attach .deb/AppImage to a GitHub Release automatically.
+- **Per-platform sections:**
+  - `linux.target` — `.deb` + AppImage, x64 + arm64. `deb.depends` enumerates Debian runtime libs (don't remove without testing on a clean Ubuntu container).
+  - `mac.target` — `.dmg` + `.zip`, x64 + arm64. `identity: null` disables code signing (no Apple Developer cert available); users get a Gatekeeper warning that's expected for unsigned apps.
+  - `win.target` — NSIS installer + portable `.exe`, x64. `nsis.oneClick: false` gives users an install-location choice; `perMachine: false` makes it a per-user install (no admin required).
+- **No code signing.** macOS apps trigger Gatekeeper; Windows apps trigger SmartScreen. To fix: add Apple Developer ID + notarisation creds (macOS) and a Windows code-signing cert (Authenticode). Both need org-level secrets in the release workflow; out of scope for now.
+- Outputs go to `release/` (gitignored). Releases are produced **only** by the manual `release.yml` workflow — no auto-on-tag trigger.
