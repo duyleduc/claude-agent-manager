@@ -1,0 +1,28 @@
+# release-please keeps an open "release PR" on main that aggregates every
+# Conventional Commit since the last tag. Merging that PR:
+#   1. bumps `version` in package.json,
+#   2. updates CHANGELOG.md,
+#   3. tags the merge commit (e.g. v3.1.0),
+# which in turn triggers .github/workflows/release-linux.yml to build the
+# .deb and AppImage and attach them to the GitHub Release.
+#
+# Author commit messages using Conventional Commits — see VERSIONING.md.
+
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write       # create release commits + tags
+  pull-requests: write  # create/update the release PR
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

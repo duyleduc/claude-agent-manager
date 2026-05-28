@@ -74,6 +74,12 @@ Four files carry essentially the whole app:
 - The renderer is **sandboxed** (`contextIsolation: true`, `nodeIntegration: false`). It cannot reach Node APIs directly. To expose more native capability, add an `ipcMain.handle('x')` in `electron/main.js` and a matching `contextBridge.exposeInMainWorld` line in `electron/preload.js`.
 - Frontend and backend share no module system; renderer talks to backend only via HTTP and WebSocket. **xterm.js + addon-fit load from a CDN** — this means an Electron build is not offline-capable unless you self-host them. When adding a backend WS message type, update both the server `wss.on('message')` switch and `handleMessage`/senders in `public/index.html`.
 
+## Versioning & releases
+
+- **Semver** — [VERSIONING.md](./VERSIONING.md) defines what counts as MAJOR/MINOR/PATCH for this project (DB schema, /api routes, WebSocket message types, preload IPC, appId, packaging targets all factor in).
+- **History** — every release is in [CHANGELOG.md](./CHANGELOG.md), Keep-a-Changelog format.
+- **Commit messages must follow Conventional Commits** (`feat:`, `fix:`, `feat!:`, etc.). The `.github/workflows/release-please.yml` workflow consumes them to maintain an open release PR; merging that PR bumps `package.json`, finalises the changelog, and tags `v*`. That tag triggers `release-linux.yml` to build the .deb/AppImage and attach them to the GitHub Release. Do not bump `version` in `package.json` by hand and do not push tags manually — release-please owns both.
+
 ## Packaging
 
 - Config lives in the `"build"` block of `package.json` (electron-builder, single source of truth).

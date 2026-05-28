@@ -1,6 +1,6 @@
 {
   "name": "claude-agent-manager",
-  "version": "3.0.0",
+  "version": "0.1.0",
   "description": "Manage multiple Claude CLI sessions with persistence, history, and recovery",
   "main": "electron/main.js",
   "scripts": {
