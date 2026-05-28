@@ -16,7 +16,12 @@ npm start                 # launch the desktop app (electron .)
 npm run start:web         # legacy: run as a localhost web server (no Electron)
 npm run electron:rebuild  # manually rebuild native modules for Electron's ABI
 npm run reset-db          # delete the dev DB (./claude-sessions.db, web mode only)
+npm run package:deb       # build Debian/Ubuntu .deb into release/ (Linux only)
+npm run package:appimage  # build AppImage into release/ (Linux only)
+npm run package:linux     # build both targets (Linux only)
 ```
+
+**Packaging is platform-coupled.** Native modules (`better-sqlite3`, `node-pty`) compile against the host OS's libc/headers. So `.deb` builds only work *on Linux* — trying to build them on macOS will produce binaries that won't run on the target. The reliable path is the GitHub Actions workflow at `.github/workflows/release-linux.yml`, which builds .deb + AppImage for both x64 and arm64 on real Ubuntu runners; pushing a `v*` tag also publishes a Release with the artifacts attached.
 
 There are no tests, linter, or JS build step. Electron is the only "build" and it's just launching the binary.
 
@@ -68,3 +73,12 @@ Four files carry essentially the whole app:
 - **better-sqlite3 vs. Electron version coupling:** newer Electron majors ship newer V8, and better-sqlite3 source breaks against V8 API changes (`v8::External::New` argument count, `SetNativeDataProperty` ambiguity). Don't bump Electron past 35.x until better-sqlite3 confirms support — last known-good pairing is Electron 35.x + better-sqlite3 12.10.
 - The renderer is **sandboxed** (`contextIsolation: true`, `nodeIntegration: false`). It cannot reach Node APIs directly. To expose more native capability, add an `ipcMain.handle('x')` in `electron/main.js` and a matching `contextBridge.exposeInMainWorld` line in `electron/preload.js`.
 - Frontend and backend share no module system; renderer talks to backend only via HTTP and WebSocket. **xterm.js + addon-fit load from a CDN** — this means an Electron build is not offline-capable unless you self-host them. When adding a backend WS message type, update both the server `wss.on('message')` switch and `handleMessage`/senders in `public/index.html`.
+
+## Packaging
+
+- Config lives in the `"build"` block of `package.json` (electron-builder, single source of truth).
+- `appId` is `io.github.ldduy1006.claude-agent-manager`. Change it if you fork; this is what Linux uses as the desktop entry identifier.
+- **Branding icon:** drop a 512x512 PNG at `build/icon.png` to brand the .deb / AppImage. Without one, electron-builder falls back to Electron's default icon and emits a warning.
+- The `files` list in the build block is the allowlist — only `electron/`, `public/`, `scripts/`, `server.js`, and `package.json` ship to users (docs and dev tooling are excluded). When adding a new source dir, add it to that list or it will silently not ship.
+- `deb.depends` enumerates the system libraries the unpacked app needs at runtime. Electron itself drags in `libnotify4`, `libxtst6`, `libnss3`; `libsecret-1-0` is needed if we ever add keytar-style secret storage. Don't remove these without testing on a clean Ubuntu container.
+- Outputs go to `release/` (gitignored). Release tags `v*` trigger the CI workflow to attach .deb/AppImage to a GitHub Release automatically.

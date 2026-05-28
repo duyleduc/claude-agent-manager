@@ -8,6 +8,9 @@
     "start:web": "node server.js",
     "electron:rebuild": "electron-rebuild && node scripts/fix-pty-perms.js",
     "postinstall": "node scripts/fix-pty-perms.js && node scripts/maybe-electron-rebuild.js",
+    "package:linux": "electron-builder --linux",
+    "package:deb": "electron-builder --linux deb",
+    "package:appimage": "electron-builder --linux AppImage",
     "reset-db": "rm -f claude-sessions.db && echo '✅ Database reset'"
   },
   "keywords": [
@@ -17,7 +20,7 @@
     "multi-session",
     "database"
   ],
-  "author": "",
+  "author": "Duy Le <ldduy1006@gmail.com>",
   "license": "MIT",
   "dependencies": {
     "better-sqlite3": "^12.10.0",
@@ -28,6 +31,44 @@
   },
   "devDependencies": {
     "@electron/rebuild": "^4.0.4",
-    "electron": "^35.7.5"
+    "electron": "^35.7.5",
+    "electron-builder": "^26.8.1"
+  },
+  "build": {
+    "appId": "io.github.ldduy1006.claude-agent-manager",
+    "productName": "Claude Agent Manager",
+    "copyright": "Copyright © 2026 Duy Le",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "public/**/*",
+      "scripts/**/*",
+      "server.js",
+      "package.json",
+      "!**/*.md",
+      "!**/.DS_Store"
+    ],
+    "linux": {
+      "target": [
+        { "target": "deb", "arch": ["x64", "arm64"] },
+        { "target": "AppImage", "arch": ["x64", "arm64"] }
+      ],
+      "category": "Development",
+      "synopsis": "Run multiple Claude Code agents in parallel",
+      "description": "Electron desktop app for running multiple Claude Code CLI agents side-by-side, each in its own project folder, with real PTY terminals and SQLite-persisted history. Runs entirely locally.",
+      "maintainer": "Duy Le <ldduy1006@gmail.com>",
+      "vendor": "Duy Le"
+    },
+    "deb": {
+      "depends": [
+        "libnotify4",
+        "libxtst6",
+        "libnss3",
+        "libsecret-1-0"
+      ]
+    }
   }
 }
