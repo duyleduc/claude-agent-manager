@@ -10,6 +10,18 @@ See [VERSIONING.md](./VERSIONING.md) for what counts as MAJOR / MINOR / PATCH in
 > `0.MINOR` bump. We pin breaking changes to `0.MINOR` rather than jumping to
 > `1.0.0` until the project is considered stable. See [VERSIONING.md](./VERSIONING.md).
 
+## [0.1.1](https://github.com/duyleduc/claude-agent-manager/compare/v0.1.0...v0.1.1) (2026-05-28)
+
+
+### Documentation
+
+* versionning ([cd76a3d](https://github.com/duyleduc/claude-agent-manager/commit/cd76a3d98f539ab13015d743a711ac8e78c5a6de))
+
+
+### CI
+
+* ci cd ([ac724e8](https://github.com/duyleduc/claude-agent-manager/commit/ac724e8058e2d5e8e4541320f9a2022943455a52))
+
 ## [Unreleased]
 
 <!--
