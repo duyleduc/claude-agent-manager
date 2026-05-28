@@ -1,0 +1,33 @@
+{
+  "name": "claude-agent-manager",
+  "version": "3.0.0",
+  "description": "Manage multiple Claude CLI sessions with persistence, history, and recovery",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:web": "node server.js",
+    "electron:rebuild": "electron-rebuild && node scripts/fix-pty-perms.js",
+    "postinstall": "node scripts/fix-pty-perms.js && node scripts/maybe-electron-rebuild.js",
+    "reset-db": "rm -f claude-sessions.db && echo '✅ Database reset'"
+  },
+  "keywords": [
+    "claude",
+    "agent",
+    "manager",
+    "multi-session",
+    "database"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^12.10.0",
+    "express": "^4.18.2",
+    "node-pty": "^1.1.0",
+    "uuid": "^9.0.0",
+    "ws": "^8.13.0"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^4.0.4",
+    "electron": "^35.7.5"
+  }
+}

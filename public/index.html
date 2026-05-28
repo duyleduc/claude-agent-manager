@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claude Agent Manager Pro</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
+    <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            height: 100vh;
+            gap: 0;
+            background: #0f172a;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            background: #1e293b;
+            border-right: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid #334155;
+        }
+
+        .sidebar-header h1 {
+            font-size: 18px;
+            font-weight: 700;
+            color: #60a5fa;
+            margin-bottom: 12px;
+        }
+
+        .sidebar-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            font-size: 11px;
+        }
+
+        .stat {
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #334155;
+        }
+
+        .stat-value {
+            font-weight: 700;
+            font-size: 16px;
+            color: #60a5fa;
+        }
+
+        .stat-label {
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+
+        .add-btn {
+            margin: 15px;
+            padding: 12px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .add-btn:hover {
+            background: #2563eb;
+        }
+
+        .sessions-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .sessions-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sessions-list::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+
+        .session-card {
+            padding: 12px;
+            margin-bottom: 8px;
+            border: 2px solid #334155;
+            border-radius: 8px;
+            background: #1e293b;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .session-card:hover {
+            border-color: #60a5fa;
+            background: #0f2847;
+        }
+
+        .session-card.active {
+            border-color: #60a5fa;
+            background: #0f2847;
+            box-shadow: 0 0 12px rgba(96, 165, 250, 0.3);
+        }
+
+        .session-card.disconnected {
+            opacity: 0.7;
+        }
+
+        .session-name {
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .session-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            color: #94a3b8;
+            margin-bottom: 4px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .status-badge.active { background: #10b981; }
+        .status-badge.disconnected { background: #f59e0b; }
+        .status-badge.error { background: #ef4444; }
+
+        .session-info {
+            font-size: 10px;
+            color: #64748b;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* Main */
+        .main {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: #0f172a;
+        }
+
+        .main-header {
+            padding: 20px;
+            background: linear-gradient(135deg, #1e3a8a 0%, #1e293b 100%);
+            border-bottom: 1px solid #334155;
+        }
+
+        .header-title h2 {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .header-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .header-path {
+            font-size: 13px;
+            color: #cbd5e1;
+            font-family: monospace;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: 1px solid #475569;
+            background: transparent;
+            color: #e2e8f0;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .btn:hover {
+            border-color: #60a5fa;
+            background: rgba(96, 165, 250, 0.1);
+        }
+
+        .btn.danger:hover {
+            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .btn.reconnect {
+            background: #f59e0b;
+            border-color: #f59e0b;
+            color: white;
+        }
+
+        .btn.reconnect:hover {
+            background: #d97706;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 0;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .broadcast {
+            padding: 15px 20px;
+            background: #1e293b;
+            border-bottom: 1px solid #334155;
+        }
+
+        .broadcast-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #94a3b8;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .broadcast-box {
+            display: flex;
+            gap: 10px;
+        }
+
+        .broadcast-box input {
+            flex: 1;
+            padding: 10px 12px;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            font-size: 13px;
+            font-family: monospace;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+
+        .broadcast-box button {
+            padding: 10px 16px;
+            background: #10b981;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .broadcast-box button:hover {
+            background: #059669;
+        }
+
+        .terminal {
+            display: flex;
+            flex-direction: column;
+            background: #0f172a;
+            overflow: hidden;
+        }
+
+        .terminal-output {
+            flex: 1;
+            overflow: hidden;
+            padding: 8px;
+            background: #0f172a;
+            min-height: 0;
+        }
+
+        /* xterm fills its host container */
+        .terminal-output .xterm,
+        .terminal-output .xterm-viewport {
+            height: 100% !important;
+        }
+
+        .terminal-output .xterm-viewport::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .terminal-output .xterm-viewport::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+
+        .empty-state.hidden {
+            display: none;
+        }
+
+        .message {
+            margin-bottom: 10px;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .message.user {
+            background: #1e3a8a;
+            color: #93c5fd;
+            margin-left: 20px;
+            text-align: right;
+        }
+
+        .message.assistant {
+            background: #064e3b;
+            color: #86efac;
+            margin-right: 20px;
+        }
+
+        .message.error {
+            background: #7c2d12;
+            color: #fed7aa;
+        }
+
+        .message-time {
+            font-size: 10px;
+            opacity: 0.7;
+            margin-top: 4px;
+        }
+
+        .terminal-input {
+            padding: 15px;
+            background: #1e293b;
+            border-top: 1px solid #334155;
+            display: flex;
+            gap: 10px;
+        }
+
+        .terminal-input textarea {
+            flex: 1;
+            padding: 10px;
+            background: #0f172a;
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 13px;
+            resize: none;
+            min-height: 60px;
+            max-height: 150px;
+        }
+
+        .terminal-input button {
+            padding: 10px 20px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .terminal-input button:disabled {
+            background: #64748b;
+            cursor: not-allowed;
+        }
+
+        /* Sidebar history */
+        .sidebar-history {
+            border-top: 1px solid #334155;
+            padding: 15px 10px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .history-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: #94a3b8;
+            margin-bottom: 8px;
+            padding: 0 5px;
+        }
+
+        .history-item {
+            padding: 8px;
+            margin-bottom: 6px;
+            background: #0f172a;
+            border-radius: 4px;
+            font-size: 11px;
+            color: #cbd5e1;
+            cursor: pointer;
+            border-left: 2px solid #475569;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .history-item:hover {
+            background: #1e293b;
+            border-left-color: #60a5fa;
+        }
+
+        .history-item.user {
+            color: #93c5fd;
+            border-left-color: #1e3a8a;
+        }
+
+        .history-item.assistant {
+            color: #86efac;
+            border-left-color: #064e3b;
+        }
+
+        /* Empty state */
+        .empty-state {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #64748b;
+            font-size: 16px;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #1e293b;
+            padding: 30px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 600px;
+            border: 1px solid #334155;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 20px;
+            color: #60a5fa;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: monospace;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 24px;
+        }
+
+        .modal-buttons button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .modal-buttons button.primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .modal-buttons button.secondary {
+            background: #334155;
+            color: #e2e8f0;
+        }
+
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background: #1e293b;
+            border-left: 4px solid #3b82f6;
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            animation: slideIn 0.3s ease;
+            max-width: 400px;
+            z-index: 2000;
+        }
+
+        .notification.success { border-left-color: #10b981; }
+        .notification.error { border-left-color: #ef4444; }
+        .notification.warning { border-left-color: #f59e0b; }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(450px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h1>🤖 Claude Pro</h1>
+                <div class="sidebar-stats">
+                    <div class="stat">
+                        <div class="stat-value" id="activeSessions">0</div>
+                        <div class="stat-label">Active</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="totalTokens">0</div>
+                        <div class="stat-label">Tokens</div>
+                    </div>
+                </div>
+            </div>
+            <button class="add-btn" onclick="openModal()">+ New Agent</button>
+            <div class="sessions-list" id="sessionsList"></div>
+            <div class="sidebar-history">
+                <div class="history-label">📜 History</div>
+                <div id="historyList"></div>
+            </div>
+        </div>
+
+        <!-- Main -->
+        <div class="main">
+            <div class="main-header">
+                <div class="header-title">
+                    <h2 id="sessionName">No Agent Selected</h2>
+                </div>
+                <div class="header-info">
+                    <div class="header-path" id="sessionPath">Select an agent to begin</div>
+                    <div class="header-actions">
+                        <button class="btn reconnect" id="reconnectBtn" onclick="reconnectSession()" style="display: none;">🔄 Reconnect</button>
+                        <button class="btn danger" id="deleteBtn" onclick="deleteSession()" style="display: none;">Delete</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="broadcast">
+                <div class="broadcast-label">📢 Send to All Agents</div>
+                <div class="broadcast-box">
+                    <input type="text" id="broadcastInput" placeholder="Type command..." onkeypress="if(event.key==='Enter') broadcastCommand()">
+                    <button onclick="broadcastCommand()">Send</button>
+                </div>
+            </div>
+
+            <div class="content">
+                <div class="terminal">
+                    <div class="terminal-output">
+                        <div class="empty-state" id="emptyState">👈 Select an agent</div>
+                        <div id="terminal" style="height: 100%; display: none;"></div>
+                    </div>
+                    <div class="terminal-input">
+                        <textarea id="input" placeholder="Type a prompt and press Ctrl+Enter (or just type directly in the terminal)..." disabled></textarea>
+                        <button id="sendBtn" onclick="sendPrompt()" disabled>Send</button>
+                    </div>
+                </div>
+
+                <div class="sidebar-history">
+                    <div class="history-label">💬 Session History</div>
+                    <div id="sessionHistory" style="font-size: 11px; color: #94a3b8;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <h2>Create New Agent</h2>
+            <div class="form-group">
+                <label>Agent Name</label>
+                <input type="text" id="name" placeholder="e.g., backend, frontend...">
+            </div>
+            <div class="form-group">
+                <label>Folder Path</label>
+                <div style="display:flex; gap:8px;">
+                    <input type="text" id="folder" placeholder="/Users/.../projects/myapp/backend" style="flex:1;">
+                    <button type="button" id="browseBtn" class="btn" style="display:none;" onclick="pickFolder()">Browse…</button>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button class="primary" onclick="createSession()">Create</button>
+                <button class="secondary" onclick="closeModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = '/api';
+        let ws;
+        let sessions = new Map();
+        let currentId = null;
+        let term = null;
+        let fitAddon = null;
+        let termOpened = false;
+        const emojiMap = {
+            'backend': '📦', 'frontend': '🎨', 'mobile': '📱',
+            'research': '📚', 'api': '📦', 'ui': '🎨'
+        };
+
+        function getEmoji(name) {
+            const lower = name.toLowerCase();
+            for (const [key, emoji] of Object.entries(emojiMap)) {
+                if (lower.includes(key)) return emoji;
+            }
+            return '🔷';
+        }
+
+        async function init() {
+            initTerminal();
+            connectWS();
+            await loadSessions();
+
+            // Ctrl/Cmd+Enter in the prompt box submits a full prompt.
+            document.getElementById('input').addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    sendPrompt();
+                }
+            });
+        }
+
+        function initTerminal() {
+            term = new Terminal({
+                cursorBlink: true,
+                fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+                fontSize: 13,
+                scrollback: 5000,
+                theme: { background: '#0f172a', foreground: '#e2e8f0' }
+            });
+            fitAddon = new FitAddon.FitAddon();
+            term.loadAddon(fitAddon);
+            // Stream every keystroke to the active session's PTY.
+            term.onData((data) => {
+                if (currentId && ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: 'input', sessionId: currentId, data }));
+                }
+            });
+            window.addEventListener('resize', fitTerminal);
+        }
+
+        function fitTerminal() {
+            if (!fitAddon || !termOpened || !currentId) return;
+            try {
+                fitAddon.fit();
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: 'resize', sessionId: currentId, cols: term.cols, rows: term.rows }));
+                }
+            } catch (e) {
+                // container not laid out yet
+            }
+        }
+
+        function connectWS() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${window.location.host}`);
+            ws.onmessage = (e) => handleMessage(JSON.parse(e.data));
+            ws.onclose = () => { setTimeout(connectWS, 2000); };
+            ws.onerror = () => { notify('Connection error', 'error'); };
+        }
+
+        function handleMessage(data) {
+            if (data.type === 'initial') {
+                data.sessions.forEach(s => sessions.set(s.id, s));
+                render();
+                return;
+            }
+            if (data.type === 'output') {
+                if (data.sessionId === currentId && term) term.write(data.data);
+                return;
+            }
+            if (data.stats) {
+                sessions.set(data.sessionId, data.stats);
+                if (data.sessionId === currentId) refreshHeaderControls(data.stats);
+                render();
+            }
+        }
+
+        async function loadSessions() {
+            try {
+                const res = await fetch(`${API}/sessions`);
+                const data = await res.json();
+                data.forEach(s => sessions.set(s.id, s));
+                render();
+            } catch (e) {
+                notify('Failed to load sessions', 'error');
+            }
+        }
+
+        // Renders the prompts logged for the current session into the right rail.
+        async function loadHistory() {
+            const box = document.getElementById('sessionHistory');
+            if (!currentId) { box.textContent = 'No session selected'; return; }
+            try {
+                const res = await fetch(`${API}/sessions/${currentId}/messages`);
+                const messages = await res.json();
+                if (!messages.length) { box.textContent = 'No prompts sent yet'; return; }
+                box.innerHTML = messages.map(m => `
+                    <div class="history-item ${m.type}" title="${escapeHtml(m.content)}">
+                        ${escapeHtml(m.content.slice(0, 80))}
+                        <div style="opacity:.6; font-size:10px; margin-top:2px;">${new Date(m.timestamp).toLocaleTimeString()}</div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                // ignore
+            }
+        }
+
+        function refreshHeaderControls(s) {
+            const active = s.isActive && !s.disconnected;
+            document.getElementById('input').disabled = !active;
+            document.getElementById('sendBtn').disabled = !active;
+            document.getElementById('deleteBtn').style.display = 'block';
+            document.getElementById('reconnectBtn').style.display = s.disconnected ? 'block' : 'none';
+        }
+
+        async function createSession() {
+            const name = document.getElementById('name').value;
+            const folder = document.getElementById('folder').value;
+            if (!name || !folder) {
+                notify('Fill all fields', 'error');
+                return;
+            }
+            try {
+                const res = await fetch(`${API}/sessions`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({name, folder})
+                });
+                if (!res.ok) throw new Error((await res.json()).error);
+                const s = await res.json();
+                sessions.set(s.id, s);
+                notify(`Agent "${name}" created`, 'success');
+                closeModal();
+                render();
+                selectSession(s.id);
+            } catch (e) {
+                notify(e.message, 'error');
+            }
+        }
+
+        async function reconnectSession() {
+            if (!currentId) return;
+            const id = currentId;
+            try {
+                const res = await fetch(`${API}/sessions/${id}/reconnect`, {method: 'POST'});
+                if (!res.ok) throw new Error('Failed to reconnect');
+                const s = await res.json();
+                sessions.set(id, s);
+                notify('Reconnected!', 'success');
+                selectSession(id);
+            } catch (e) {
+                notify(e.message, 'error');
+            }
+        }
+
+        function selectSession(id) {
+            currentId = id;
+            const s = sessions.get(id);
+            document.getElementById('sessionName').textContent = `${getEmoji(s.name)} ${s.name}`;
+            document.getElementById('sessionPath').textContent = `📁 ${s.folder}`;
+            refreshHeaderControls(s);
+
+            // Reveal the terminal, mount xterm once, then repaint this session.
+            document.getElementById('emptyState').classList.add('hidden');
+            const host = document.getElementById('terminal');
+            host.style.display = 'block';
+            if (!termOpened) { term.open(host); termOpened = true; }
+            term.reset();
+            fitTerminal();
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'attach', sessionId: id }));
+            }
+            term.focus();
+            loadHistory();
+            render();
+        }
+
+        async function sendPrompt() {
+            if (!currentId) return;
+            const text = document.getElementById('input').value;
+            if (!text) return;
+            try {
+                await fetch(`${API}/sessions/${currentId}/command`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({prompt: text})
+                });
+                document.getElementById('input').value = '';
+                loadHistory();
+                if (term) term.focus();
+            } catch (e) {
+                notify('Failed to send', 'error');
+            }
+        }
+
+        async function broadcastCommand() {
+            const cmd = document.getElementById('broadcastInput').value;
+            if (!cmd) return;
+            try {
+                await fetch(`${API}/broadcast`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({command: cmd})
+                });
+                document.getElementById('broadcastInput').value = '';
+                notify(`Sent to ${sessions.size} agents`, 'success');
+            } catch (e) {
+                notify('Failed', 'error');
+            }
+        }
+
+        async function deleteSession() {
+            if (!currentId || !confirm('Delete?')) return;
+            try {
+                await fetch(`${API}/sessions/${currentId}`, {method: 'DELETE'});
+                sessions.delete(currentId);
+                currentId = null;
+                if (term) term.reset();
+                document.getElementById('terminal').style.display = 'none';
+                document.getElementById('emptyState').classList.remove('hidden');
+                document.getElementById('deleteBtn').style.display = 'none';
+                document.getElementById('reconnectBtn').style.display = 'none';
+                document.getElementById('input').disabled = true;
+                document.getElementById('sendBtn').disabled = true;
+                document.getElementById('sessionName').textContent = 'No Agent Selected';
+                document.getElementById('sessionPath').textContent = 'Select an agent to begin';
+                document.getElementById('sessionHistory').textContent = '';
+                render();
+            } catch (e) {
+                notify('Failed', 'error');
+            }
+        }
+
+        function render() {
+            const list = document.getElementById('sessionsList');
+            list.innerHTML = Array.from(sessions.values()).map(s => `
+                <div class="session-card ${currentId === s.id ? 'active' : ''} ${s.disconnected ? 'disconnected' : ''}" onclick="selectSession('${s.id}')">
+                    <div class="session-name">${getEmoji(s.name)} ${s.name}</div>
+                    <div class="session-status">
+                        <span class="status-badge ${s.disconnected ? 'disconnected' : s.isActive ? 'active' : 'error'}"></span>
+                        ${s.disconnected ? '⚠️ Disconnected' : s.status}
+                    </div>
+                    <div class="session-info">${s.tokens} tokens • ${s.messageCount} messages</div>
+                </div>
+            `).join('');
+
+            const active = Array.from(sessions.values()).filter(s => s.isActive).length;
+            const tokens = Array.from(sessions.values()).reduce((sum, s) => sum + s.tokens, 0);
+            document.getElementById('activeSessions').textContent = active;
+            document.getElementById('totalTokens').textContent = tokens;
+        }
+
+        function openModal() {
+            document.getElementById('modal').classList.add('show');
+            // Show the native folder picker only when running inside Electron.
+            if (window.electron && window.electron.pickFolder) {
+                document.getElementById('browseBtn').style.display = 'block';
+            }
+            document.getElementById('name').focus();
+        }
+
+        async function pickFolder() {
+            if (!window.electron || !window.electron.pickFolder) return;
+            const folder = await window.electron.pickFolder();
+            if (folder) document.getElementById('folder').value = folder;
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('show');
+            document.getElementById('name').value = '';
+            document.getElementById('folder').value = '';
+        }
+
+        function notify(msg, type = 'success') {
+            const n = document.createElement('div');
+            n.className = `notification ${type}`;
+            n.textContent = msg;
+            document.body.appendChild(n);
+            setTimeout(() => n.remove(), 4000);
+        }
+
+        function escapeHtml(text) {
+            const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'};
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        init();
+    </script>
+</body>
+</html>

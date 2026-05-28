@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Runtime state (web-mode DB lives at repo root)
+claude-sessions.db
+claude-sessions.db-wal
+claude-sessions.db-shm
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment
+.env
+.env.local
+
+# Electron build output (electron-builder / electron-forge defaults)
+dist/
+out/
+release/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
